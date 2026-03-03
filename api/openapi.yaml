@@ -1,0 +1,799 @@
+openapi: 3.1.0
+info:
+  title: Desafío API
+  version: 0.1.0
+  description: |
+    REST API for Desafío — a platform for making public commitments and reflecting
+    on how they go. Accountability gets you to start. Reflection is how you actually improve.
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+  - url: https://api.desafio.app
+    description: Production
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Health
+    description: Server health and readiness checks
+  - name: Users
+    description: User profiles and public activity
+  - name: Commits
+    description: Public commitments and their lifecycle
+  - name: Amendments
+    description: Revisions to active commits
+  - name: Reflections
+    description: Written accounts of how a commit resolved
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+paths:
+
+  # Health -------------------------------------------------------------------
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Health check
+      security: []
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  # Users --------------------------------------------------------------------
+  /users/{username}:
+    get:
+      tags: [Users]
+      operationId: getUserByUsername
+      summary: Get a user's public profile
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Username"
+      responses:
+        "200":
+          description: Public user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /users/{username}/commits:
+    get:
+      tags: [Users]
+      operationId: getUserCommits
+      summary: List a user's public commits
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Username"
+        - $ref: "#/components/parameters/Status"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/page_size"
+      responses:
+        "200":
+          description: Paginated list of commits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitPage"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # Me -----------------------------------------------------------------------
+  /me:
+    get:
+      tags: [Users]
+      operationId: getMe
+      summary: Get the authenticated user's own profile
+      responses:
+        "200":
+          description: Authenticated user's profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # Commits ------------------------------------------------------------------
+  /commits:
+    get:
+      tags: [Commits]
+      operationId: listCommits
+      summary: List public commits across all users
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Status"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/page_size"
+      responses:
+        "200":
+          description: Paginated list of commits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitPage"
+
+    post:
+      tags: [Commits]
+      operationId: createCommit
+      summary: Create a new commit (starts as draft)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommitRequest"
+      responses:
+        "201":
+          description: Commit created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /commits/{commit_id}:
+    get:
+      tags: [Commits]
+      operationId: getCommit
+      summary: Get a single commit by ID
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/commit_id"
+      responses:
+        "200":
+          description: Commit detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commit"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    patch:
+      tags: [Commits]
+      operationId: updateCommit
+      summary: Update a draft commit
+      description: Only allowed while the commit is in `draft` status.
+      parameters:
+        - $ref: "#/components/parameters/commit_id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCommitRequest"
+      responses:
+        "200":
+          description: Updated commit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+    delete:
+      tags: [Commits]
+      operationId: deleteCommit
+      summary: Delete a draft commit
+      description: Only allowed while the commit is in `draft` status.
+      parameters:
+        - $ref: "#/components/parameters/commit_id"
+      responses:
+        "204":
+          description: Commit deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /commits/{commit_id}/activate:
+    post:
+      tags: [Commits]
+      operationId: activateCommit
+      summary: Transition a commit from draft → active (makes it public)
+      parameters:
+        - $ref: "#/components/parameters/commit_id"
+      responses:
+        "200":
+          description: Activated commit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commit"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /commits/{commit_id}/resolve:
+    post:
+      tags: [Commits]
+      operationId: resolveCommit
+      summary: Resolve a commit as delivered or missed
+      description: |
+        Allowed only when status is `awaiting_resolution`.
+        A reflection body is required for both `delivered` and `missed` outcomes.
+      parameters:
+        - $ref: "#/components/parameters/commit_id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveCommitRequest"
+      responses:
+        "200":
+          description: Resolved commit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  # Amendments ---------------------------------------------------------------
+  /commits/{commit_id}/amendments:
+    get:
+      tags: [Amendments]
+      operationId: listAmendments
+      summary: List all amendments for a commit
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/commit_id"
+      responses:
+        "200":
+          description: List of amendments in chronological order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Amendment"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    post:
+      tags: [Amendments]
+      operationId: createAmendment
+      summary: Add an amendment to an active commit
+      description: Only allowed while the commit is in `active` status.
+      parameters:
+        - $ref: "#/components/parameters/commit_id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAmendmentRequest"
+      responses:
+        "201":
+          description: Amendment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Amendment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  # Reflections --------------------------------------------------------------
+  /commits/{commit_id}/reflection:
+    get:
+      tags: [Reflections]
+      operationId: getReflection
+      summary: Get the reflection for a resolved commit
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/commit_id"
+      responses:
+        "200":
+          description: Reflection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reflection"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    patch:
+      tags: [Reflections]
+      operationId: updateReflection
+      summary: Edit the reflection of a resolved commit
+      description: Only the commit owner may edit their own reflection.
+      parameters:
+        - $ref: "#/components/parameters/commit_id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReflectionRequest"
+      responses:
+        "200":
+          description: Updated reflection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reflection"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+# ---------------------------------------------------------------------------
+# Components
+# ---------------------------------------------------------------------------
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "JWT issued by Better Auth. Include as `Authorization: Bearer <token>`."
+
+  # Parameters ---------------------------------------------------------------
+  parameters:
+    commit_id:
+      name: commit_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    Username:
+      name: username
+      in: path
+      required: true
+      schema:
+        type: string
+
+    Status:
+      name: status
+      in: query
+      required: false
+      schema:
+        $ref: "#/components/schemas/CommitStatus"
+
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+
+    page_size:
+      name: page_size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  # Schemas ------------------------------------------------------------------
+  schemas:
+
+    # Enums ------------------------------------------------------------------
+    CommitStatus:
+      type: string
+      enum:
+        - draft
+        - active
+        - awaiting_resolution
+        - delivered
+        - missed
+        - ghosted
+      description: |
+        Lifecycle stage of a commit.
+        - `draft` — private, still being shaped
+        - `active` — public, on the clock
+        - `awaiting_resolution` — deadline passed, owner must declare outcome
+        - `delivered` — completed successfully, reflection written
+        - `missed` — not completed, reflection written
+        - `ghosted` — system-assigned 48 hours after deadline if the owner never resolved
+
+    CommitOutcome:
+      type: string
+      enum:
+        - delivered
+        - missed
+      description: The outcome declared when resolving a commit.
+
+    CommitTerms:
+      type: object
+      description: >
+        Captures both the original terms a commit was activated with and the
+        currently effective terms after any amendments.
+      required: [original, effective]
+      properties:
+        original:
+          $ref: "#/components/schemas/TermsSnapshot"
+        effective:
+          $ref: "#/components/schemas/TermsSnapshot"
+
+    TermsSnapshot:
+      type: object
+      properties:
+        deadline:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the commit is due.
+        success_condition:
+          type: string
+          nullable: true
+          description: Explicit, observable criteria that define what "done" looks like.
+
+    # Core domain objects ----------------------------------------------------
+    UserProfile:
+      type: object
+      required: [id, username, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          example: "marta"
+        display_name:
+          type: string
+          example: "Marta García"
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        stats:
+          $ref: "#/components/schemas/UserStats"
+
+    UserStats:
+      type: object
+      required: [total, delivered, missed, ghosted, active]
+      properties:
+        total:
+          type: integer
+          description: Total non-draft commits ever created
+        active:
+          type: integer
+          description: Currently active commits
+        delivered:
+          type: integer
+        missed:
+          type: integer
+        ghosted:
+          type: integer
+        delivery_rate:
+          type: number
+          format: float
+          description: delivered / (delivered + missed + ghosted), null if no resolved commits
+          nullable: true
+
+    Commit:
+      type: object
+      required: [id, user_id, username, title, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        title:
+          type: string
+          description: Short, specific declaration of what will be done
+          example: "Ship the authentication flow by end of March"
+        description:
+          type: string
+          description: Longer context, success criteria, or notes
+          nullable: true
+        status:
+          $ref: "#/components/schemas/CommitStatus"
+        terms:
+          $ref: "#/components/schemas/CommitTerms"
+        activated_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        amendments_count:
+          type: integer
+          description: Number of amendments made while the commit was active.
+        reflection:
+          $ref: "#/components/schemas/Reflection"
+          nullable: true
+
+    Amendment:
+      type: object
+      required: [id, commit_id, reason, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        commit_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          description: Why this amendment was made
+          example: "Scope reduced after stakeholder feedback — backend only, no UI."
+        new_deadline:
+          type: string
+          format: date-time
+          nullable: true
+          description: Updated deadline, if changed. Null means unchanged.
+        new_success_condition:
+          type: string
+          nullable: true
+          description: Updated success condition, if changed. Null means unchanged.
+        created_at:
+          type: string
+          format: date-time
+
+    Reflection:
+      type: object
+      required: [commit_id, body, created_at, updated_at]
+      properties:
+        commit_id:
+          type: string
+          format: uuid
+        body:
+          type: string
+          description: Written account of what happened and what it meant
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CommitPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Commit"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    PaginationMeta:
+      type: object
+      required: [page, page_size, total, total_pages]
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+        total_pages:
+          type: integer
+
+    # Request bodies ---------------------------------------------------------
+    CreateCommitRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 10
+          maxLength: 280
+          example: "Finish the OpenAPI spec for Desafío by Friday"
+        description:
+          type: string
+          maxLength: 4000
+          nullable: true
+        success_condition:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: Explicit, observable criteria that define what "done" looks like.
+        deadline:
+          type: string
+          format: date-time
+          nullable: true
+          description: Can be set later before activation.
+
+    UpdateCommitRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 10
+          maxLength: 280
+        description:
+          type: string
+          maxLength: 4000
+          nullable: true
+        success_condition:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: Explicit, observable criteria that define what "done" looks like.
+        deadline:
+          type: string
+          format: date-time
+          nullable: true
+
+    CreateAmendmentRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: Declared reason for the amendment. Required and visible.
+        new_deadline:
+          type: string
+          format: date-time
+          nullable: true
+          description: Updated deadline. Omit to leave unchanged.
+        new_success_condition:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: Updated success condition. Omit to leave unchanged.
+
+    ResolveCommitRequest:
+      type: object
+      required: [outcome, reflection]
+      properties:
+        outcome:
+          $ref: "#/components/schemas/CommitOutcome"
+        reflection:
+          type: string
+          minLength: 50
+          maxLength: 10000
+          description: |
+            Required reflection body. What happened? What did you learn?
+            What would you tell someone attempting the same thing?
+
+    UpdateReflectionRequest:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 50
+          maxLength: 10000
+
+    # Utility objects --------------------------------------------------------
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        db:
+          type: string
+          enum: [ok, degraded]
+        redis:
+          type: string
+          enum: [ok, degraded]
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: "commit_not_found"
+        message:
+          type: string
+          example: "No commit found with the given ID."
+        details:
+          type: object
+          additionalProperties: true
+          nullable: true
+
+  # Responses ----------------------------------------------------------------
+  responses:
+    BadRequest:
+      description: Invalid request body or parameters
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    Unauthorized:
+      description: Missing or invalid JWT
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    Forbidden:
+      description: Authenticated user does not own this resource
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    Conflict:
+      description: Operation not allowed in the current lifecycle state
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: "invalid_transition"
+            message: "Cannot activate a commit that is already active."
