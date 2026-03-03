@@ -8,23 +8,16 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/dhanush0x96c/desafio/internal/config"
 	"github.com/dhanush0x96c/desafio/internal/db"
 	"github.com/dhanush0x96c/desafio/internal/middlewares"
 	"github.com/dhanush0x96c/desafio/internal/server"
 )
 
 func main() {
-	addr := os.Getenv("LISTEN_ADDR")
-	if addr == "" {
-		addr = ":8080"
-	}
+	cfg := config.Load()
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = "postgres://desafio:desafio@localhost:5432/desafio?sslmode=disable"
-	}
-
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := pgxpool.New(context.Background(), cfg.DatabaseURL)
 	if err != nil {
 		slog.Error("failed to connect to database", "error", err)
 		os.Exit(1)
@@ -44,8 +37,8 @@ func main() {
 		middlewares.Logging,
 	)
 
-	slog.Info("starting server", "addr", addr)
-	if err := http.ListenAndServe(addr, srv.Handler()); err != nil {
+	slog.Info("starting server", "addr", cfg.ListenAddr)
+	if err := http.ListenAndServe(cfg.ListenAddr, srv.Handler()); err != nil {
 		slog.Error("server exited", "error", err)
 		os.Exit(1)
 	}
