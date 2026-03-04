@@ -33,6 +33,7 @@ func main() {
 	queries := db.New(pool)
 
 	srv := server.New(
+		cfg,
 		queries,
 		middlewares.Logging,
 	)
