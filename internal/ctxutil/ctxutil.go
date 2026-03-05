@@ -8,7 +8,11 @@ import (
 
 type contextKey int
 
-const userIDKey contextKey = iota
+const (
+	userIDKey contextKey = iota
+	userEmailKey
+	userNameKey
+)
 
 // SetUserID returns a new context carrying the authenticated user's ID.
 func SetUserID(ctx context.Context, id uuid.UUID) context.Context {
@@ -20,4 +24,26 @@ func SetUserID(ctx context.Context, id uuid.UUID) context.Context {
 func GetUserID(ctx context.Context) (uuid.UUID, bool) {
 	id, ok := ctx.Value(userIDKey).(uuid.UUID)
 	return id, ok
+}
+
+// SetUserEmail returns a new context carrying the authenticated user's email.
+func SetUserEmail(ctx context.Context, email string) context.Context {
+	return context.WithValue(ctx, userEmailKey, email)
+}
+
+// GetUserEmail extracts the authenticated user's email from the context.
+func GetUserEmail(ctx context.Context) (string, bool) {
+	email, ok := ctx.Value(userEmailKey).(string)
+	return email, ok
+}
+
+// SetUserName returns a new context carrying the authenticated user's display name.
+func SetUserName(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, userNameKey, name)
+}
+
+// GetUserName extracts the authenticated user's display name from the context.
+func GetUserName(ctx context.Context) (string, bool) {
+	name, ok := ctx.Value(userNameKey).(string)
+	return name, ok
 }

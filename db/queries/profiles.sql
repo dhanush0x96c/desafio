@@ -20,6 +20,11 @@ SET display_name = $2,
 WHERE id = $1
 RETURNING *;
 
+-- name: ProvisionProfile :exec
+INSERT INTO desafio.profiles (id, username, display_name)
+VALUES ($1, $2, $3)
+ON CONFLICT (id) DO NOTHING;
+
 -- name: GetProfileStats :one
 SELECT COUNT(*) FILTER (WHERE status != 'draft')    AS total,
        COUNT(*) FILTER (WHERE status = 'active')    AS active,

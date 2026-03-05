@@ -112,6 +112,23 @@ func (q *Queries) GetProfileStats(ctx context.Context, userID uuid.UUID) (GetPro
 	return i, err
 }
 
+const provisionProfile = `-- name: ProvisionProfile :exec
+INSERT INTO desafio.profiles (id, username, display_name)
+VALUES ($1, $2, $3)
+ON CONFLICT (id) DO NOTHING
+`
+
+type ProvisionProfileParams struct {
+	ID          uuid.UUID   `json:"id"`
+	Username    string      `json:"username"`
+	DisplayName pgtype.Text `json:"display_name"`
+}
+
+func (q *Queries) ProvisionProfile(ctx context.Context, arg ProvisionProfileParams) error {
+	_, err := q.db.Exec(ctx, provisionProfile, arg.ID, arg.Username, arg.DisplayName)
+	return err
+}
+
 const updateProfile = `-- name: UpdateProfile :one
 UPDATE desafio.profiles
 SET display_name = $2,

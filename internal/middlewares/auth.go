@@ -67,6 +67,18 @@ func Auth(cfg *config.Config) func(http.Handler) http.Handler {
 			}
 
 			ctx := ctxutil.SetUserID(r.Context(), userID)
+
+			if email, ok := parsed.Get("email"); ok {
+				if s, ok := email.(string); ok {
+					ctx = ctxutil.SetUserEmail(ctx, s)
+				}
+			}
+			if name, ok := parsed.Get("name"); ok {
+				if s, ok := name.(string); ok {
+					ctx = ctxutil.SetUserName(ctx, s)
+				}
+			}
+
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

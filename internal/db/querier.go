@@ -31,6 +31,7 @@ type Querier interface {
 	ListCommitsByUserID(ctx context.Context, arg ListCommitsByUserIDParams) ([]DesafioCommit, error)
 	ListPublicCommits(ctx context.Context, arg ListPublicCommitsParams) ([]DesafioCommit, error)
 	MarkAwaitingResolution(ctx context.Context) (pgconn.CommandTag, error)
+	ProvisionProfile(ctx context.Context, arg ProvisionProfileParams) error
 	ResolveCommit(ctx context.Context, arg ResolveCommitParams) (DesafioCommit, error)
 	UpdateCommitTerms(ctx context.Context, arg UpdateCommitTermsParams) error
 	UpdateDraftCommit(ctx context.Context, arg UpdateDraftCommitParams) (DesafioCommit, error)
